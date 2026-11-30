@@ -40,7 +40,7 @@ services: # pour entrer dans le conteneur: docker compose exec frontend sh
     command: sh -c "npm run watch:api-models"
 
   cypress:
-    image: cypress/included:15.5.0
+    image: cypress/included:15.21.2
     container_name: cypress-e2e
     working_dir: /app/monhundle-web
     volumes:
@@ -50,6 +50,5 @@ services: # pour entrer dans le conteneur: docker compose exec frontend sh
     depends_on:
       - frontend
     profiles: ["e2e"]
-
 
 # npm init vue@latest
