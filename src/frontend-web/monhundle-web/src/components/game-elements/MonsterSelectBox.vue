@@ -354,9 +354,11 @@ watch(
                 background-color 0.15s,
                 color 0.15s;
 
-            &:hover {
-                background: var(--color-input-hover-bg);
-                color: var(--color-input-text);
+            @media (hover: hover) {
+                &:hover {
+                    background: var(--color-input-hover-bg);
+                    color: var(--color-input-text);
+                }
             }
 
             svg {
@@ -436,6 +438,52 @@ watch(
             padding: 0.5rem 0.75rem;
             color: var(--color-text-muted);
             font-size: 0.9rem;
+        }
+    }
+
+    /*
+     * Touch devices: finger-sized targets and readable text.
+     * Sizes are in px because 1rem is only 12px below 1024px (main.css), and an input under 16px
+     * makes iOS zoom in on focus. Selectors mirror the nesting above to keep the same specificity.
+     */
+    @media (pointer: coarse) {
+        min-height: 48px;
+
+        .monster-selector-control {
+            .monster-search-input {
+                font-size: 16px;
+            }
+
+            .monster-select-input-icon {
+                width: 32px;
+                height: 32px;
+            }
+
+            .monster-select-icon-button {
+                width: 40px;
+                height: 40px;
+
+                svg {
+                    width: 20px;
+                    height: 20px;
+                }
+            }
+        }
+
+        .monster-option-list {
+            .monster-option {
+                min-height: 44px;
+                font-size: 16px;
+
+                .monster-option-icon {
+                    width: 32px;
+                    height: 32px;
+                }
+            }
+
+            .monster-select-empty {
+                font-size: 14px;
+            }
         }
     }
 }
