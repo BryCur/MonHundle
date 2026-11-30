@@ -129,8 +129,6 @@ function onKeydown(e: KeyboardEvent) {
         return;
     }
 
-    if (!isDropdownOpen.value) return;
-
     switch (e.key) {
         case 'Escape':
             e.preventDefault();

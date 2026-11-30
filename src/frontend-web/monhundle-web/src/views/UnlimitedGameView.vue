@@ -72,7 +72,7 @@ async function sendGuess() {
 
     isSendingGuess.value = true;
     try {
-        await gameService.makeGuess(selectedMonster.value!);
+        await gameService.makeGuess(selectedMonster.value);
         selectedMonster.value = undefined;
     } finally {
         isSendingGuess.value = false;
