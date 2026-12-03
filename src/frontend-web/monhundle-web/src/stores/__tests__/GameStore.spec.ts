@@ -56,9 +56,7 @@ describe('GameStore', () => {
         expect(store.isGameOngoing).toBeTruthy();
         store.setState(GameStates.Win);
         expect(store.isGameOngoing).toBeFalsy();
-        store.setState(GameStates.Lose);
-        expect(store.isGameOngoing).toBeFalsy();
-        store.setState(GameStates.Forfeited);
+        store.setState(GameStates.Expired);
         expect(store.isGameOngoing).toBeFalsy();
     });
 
@@ -106,9 +104,7 @@ describe('GameStore', () => {
         expect(store.isGameOver).toBe(false);
         store.setState(GameStates.Win);
         expect(store.isGameOver).toBe(true);
-        store.setState(GameStates.Lose);
-        expect(store.isGameOver).toBe(true);
-        store.setState(GameStates.Forfeited);
+        store.setState(GameStates.Expired);
         expect(store.isGameOver).toBe(true);
     });
 
