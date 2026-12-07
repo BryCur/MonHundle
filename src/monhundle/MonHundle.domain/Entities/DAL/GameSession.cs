@@ -28,7 +28,7 @@ public class GameSession
     public GameModes GameMode { get; set; }
     
     [Column("state")] 
-    public  required string State { get; set; }
+    public  GameStates State { get; set; }
     
     [Column("start_time")] 
     public DateTime StartTime { get; set; } = DateTime.UtcNow;

@@ -122,10 +122,10 @@ public class PlayerServiceTest
             .ReturnsAsync(player);
         _gameDataAccess.Setup(gda => gda.GetOngoingUnlimitedGamesForPlayer(player.Id.Value))
             .ReturnsAsync([
-               new GameSession() { GameUid = Guid.NewGuid(), State = nameof(GameStates.Ongoing) } 
+               new GameSession() { GameUid = Guid.NewGuid(), State = GameStates.Ongoing } 
             ]);
         _gameDataAccess.Setup(gda => gda.GetDailyGameForPlayerAtDate(It.IsAny<DateTime>(), player.Id.Value))
-            .ReturnsAsync(new GameSession() {GameUid = Guid.NewGuid(), State = nameof(GameStates.Ongoing)});
+            .ReturnsAsync(new GameSession() {GameUid = Guid.NewGuid(), State = GameStates.Ongoing});
         
         PlayerService service = new PlayerService(_logger, _playerDataAccess.Object, _gameDataAccess.Object);
         
@@ -163,9 +163,9 @@ public class PlayerServiceTest
     {
         Player player = new Player() { PlayerUid = Guid.NewGuid(), Id = 1 };
         GameSession older = new GameSession()
-            { GameUid = Guid.NewGuid(), State = nameof(GameStates.Ongoing), StartTime = DateTime.UtcNow.AddHours(-3) };
+            { GameUid = Guid.NewGuid(), State = GameStates.Ongoing, StartTime = DateTime.UtcNow.AddHours(-3) };
         GameSession newer = new GameSession()
-            { GameUid = Guid.NewGuid(), State = nameof(GameStates.Ongoing), StartTime = DateTime.UtcNow };
+            { GameUid = Guid.NewGuid(), State = GameStates.Ongoing, StartTime = DateTime.UtcNow };
 
         _playerDataAccess.Setup(pda => pda.GetPlayer(player.PlayerUid)).ReturnsAsync(player);
         _gameDataAccess.Setup(gda => gda.GetOngoingUnlimitedGamesForPlayer(1)).ReturnsAsync([older, newer]);

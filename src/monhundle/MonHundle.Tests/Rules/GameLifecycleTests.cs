@@ -10,9 +10,6 @@ public class GameLifecycleTests
     private static readonly DateTime Day = new(2026, 12, 4, 0, 0, 0, DateTimeKind.Utc);
 
     private static GameSession Session(GameModes mode, GameStates state, DateTime startTime, DateTime? lastUpdate = null) =>
-        Session(mode, state.ToString(), startTime, lastUpdate);
-
-    private static GameSession Session(GameModes mode, string state, DateTime startTime, DateTime? lastUpdate = null) =>
         new()
         {
             GameUid = Guid.NewGuid(),
@@ -107,17 +104,6 @@ public class GameLifecycleTests
     }
 
     // ---------- invalid data ----------
-
-    [Theory]
-    [InlineData("ONGOING")] // former SQL default, wrong case
-    [InlineData("Lose")]    // removed state
-    [InlineData("")]
-    public void IsExpired_throws_for_an_unknown_state(string state)
-    {
-        GameSession game = Session(GameModes.Daily, state, Day);
-
-        Assert.Throws<ArgumentException>(() => GameLifecycle.IsExpired(game, Day));
-    }
 
     [Fact]
     public void IsExpired_throws_for_an_unhandled_game_mode()

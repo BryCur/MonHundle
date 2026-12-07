@@ -1,6 +1,7 @@
 using FluentAssertions;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using MonHundle.database;
 using MonHundle.domain.Entities;
 using MonHundle.domain.Entities.DAL;
 using MonHundle.domain.Enums;
@@ -49,7 +50,7 @@ public class GameSessionDataAccessTests(PostgresDatabaseFixture fixture) : DataA
         stored.PlayerId.Should().Be(playerId);
         stored.AnswerMonsterId.Should().Be(answer.GetId());
         stored.GameMode.Should().Be(GameModes.Unlimited);
-        stored.State.Should().Be(nameof(GameStates.Ongoing));
+        stored.State.Should().Be(GameStates.Ongoing);
     }
 
     [Fact]
@@ -99,7 +100,7 @@ public class GameSessionDataAccessTests(PostgresDatabaseFixture fixture) : DataA
         using (IServiceScope loadScope = Fixture.CreateScope())
         {
             loaded = await loadScope.ServiceProvider.GetRequiredService<IGameDataAccess>().GetGame(gameId, playerId);
-            loaded.State = nameof(GameStates.Win);
+            loaded.State = GameStates.Win;
             loaded.EndTime = DateTime.UtcNow;
         }
 
@@ -111,8 +112,37 @@ public class GameSessionDataAccessTests(PostgresDatabaseFixture fixture) : DataA
         using IServiceScope assertScope = Fixture.CreateScope();
         GameSession updated = await assertScope.ServiceProvider.GetRequiredService<IGameDataAccess>().GetGame(gameId, playerId);
 
-        updated.State.Should().Be(nameof(GameStates.Win));
+        updated.State.Should().Be(GameStates.Win);
         updated.EndTime.Should().NotBeNull();
+    }
+
+    [Theory]
+    [InlineData(GameStates.Ongoing)]
+    [InlineData(GameStates.Win)]
+    [InlineData(GameStates.Expired)]
+    public async Task State_is_stored_as_the_enum_name_and_read_back_as_the_enum(GameStates state)
+    {
+        using IServiceScope scope = Fixture.CreateScope();
+        (int playerId, Guid playerUid) = await CreatePlayer(scope.ServiceProvider);
+        GuessableMonster answer = await GetAnswerMonster(scope.ServiceProvider);
+        IGameDataAccess gameDataAccess = scope.ServiceProvider.GetRequiredService<IGameDataAccess>();
+
+        Game game = new()
+        {
+            Id = Guid.NewGuid(), PlayerId = playerUid, GameMode = GameModes.Unlimited,
+            Answer = answer, State = state, StartTime = DateTime.UtcNow
+        };
+        await gameDataAccess.CreateGame(game);
+
+        // raw column value: the text the stats queries and the check constraint rely on, not the enum number
+        string storedText = await scope.ServiceProvider.GetRequiredService<AppDbContext>().Database
+            .SqlQuery<string>($"select state as \"Value\" from game_sessions where game_uid = {game.Id}")
+            .SingleAsync();
+        storedText.Should().Be(state.ToString());
+
+        using IServiceScope readScope = Fixture.CreateScope();
+        GameSession loaded = await readScope.ServiceProvider.GetRequiredService<IGameDataAccess>().GetGame(game.Id, playerId);
+        loaded.State.Should().Be(state);
     }
 
     [Fact]

@@ -9,12 +9,8 @@ public static class GameLifecycle
     
     public static bool IsExpired(GameSession game, DateTime nowUtc)
     {
-        if (!Enum.TryParse(game.State, out GameStates state))
-        {
-            throw new ArgumentException($"Game state '{game.State}' is not a valid state.");
-        }
 
-        switch (state)
+        switch (game.State)
         {
             case GameStates.Win: return false;
             case GameStates.Expired: return true;

@@ -67,7 +67,7 @@ public class GameServiceTest
             GameUid = Guid.NewGuid(),
             PlayerId = _currentPlayer.Id!.Value,
             AnswerMonsterId = 1,
-            State = nameof(GameStates.Ongoing),
+            State = GameStates.Ongoing,
             GameGuesses = [],
         };
         GuessableMonster guess = GetDefaultGuessableMonster();
@@ -107,7 +107,7 @@ public class GameServiceTest
             GameUid = Guid.NewGuid(),
             PlayerId = _currentPlayer.Id!.Value,
             AnswerMonsterId = 2,
-            State = nameof(GameStates.Ongoing),
+            State = GameStates.Ongoing,
             GameGuesses = [],
         };
         GuessableMonster guess = GetDefaultGuessableMonster();
@@ -133,7 +133,7 @@ public class GameServiceTest
             GameUid = Guid.NewGuid(),
             PlayerId = _currentPlayer.Id!.Value,
             AnswerMonsterId = 2,
-            State = nameof(GameStates.Ongoing),
+            State = GameStates.Ongoing,
             GameGuesses = [],
         };
         GuessableMonster guess = GetDefaultGuessableMonster();
@@ -196,7 +196,7 @@ public class GameServiceTest
             PlayerId = _currentPlayer.Id!.Value,
             AnswerMonsterId = 1,
             GameMode = GameModes.Daily,
-            State = nameof(GameStates.Ongoing),
+            State = GameStates.Ongoing,
             GameGuesses = [],
         };
         GuessableMonster answer = GetDefaultGuessableMonster();
@@ -227,7 +227,7 @@ public class GameServiceTest
             PlayerId = _currentPlayer.Id!.Value,
             AnswerMonsterId = 1,
             GameMode = GameModes.Unlimited,
-            State = nameof(GameStates.Ongoing),
+            State = GameStates.Ongoing,
             GameGuesses = [],
         };
         GuessableMonster answer = GetDefaultGuessableMonster();

@@ -78,7 +78,7 @@ public class DailyGameManagementDataAccessTests(PostgresDatabaseFixture fixture)
             PlayerId = player.Id!.Value,
             AnswerMonsterId = monsterId,
             GameMode = GameModes.Daily,
-            State = nameof(GameStates.Ongoing),
+            State = GameStates.Ongoing,
             StartTime = date,
             LastUpdate = date
         });

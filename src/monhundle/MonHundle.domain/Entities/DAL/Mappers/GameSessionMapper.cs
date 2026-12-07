@@ -23,7 +23,7 @@ public class GameSessionMapper
                         Comparisons = new GameComparisonStruct(g.ComparisonResult)
                     }
                 ).ToList(),
-            State = game.State.ToString(),
+            State = game.State,
             StartTime = game.StartTime,
             LastUpdate = DateTime.UtcNow
         };
@@ -31,11 +31,6 @@ public class GameSessionMapper
 
     public static Game ToDto(GameSession gameSession, Player player, GuessableMonster answer)
     {
-        if (!GameStates.TryParse(gameSession.State, out GameStates state))
-        {
-            throw new ArgumentException("Invalid state");
-        }
-        
         return new Game()
         {
             Id = gameSession.GameUid,
@@ -47,7 +42,7 @@ public class GameSessionMapper
                 MonsterCriteriaDTO.ToDto(g.Criterias),
                 MonsterComparisonResult.fromStruct(g.Comparisons)
             )).ToList(),
-            State = state,
+            State = gameSession.State,
             StartTime = gameSession.StartTime,
         };
     }

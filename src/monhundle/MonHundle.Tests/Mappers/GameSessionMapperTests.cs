@@ -31,15 +31,6 @@ public class GameSessionMapperTests
 
         Assert.Equal(persistedMode, game.GameMode);
     }
-    
-    [Fact]
-    public void ToDto_should_throw_if_state_not_parsable()
-    {
-        GameSession session = BuildSession(GameModes.Daily);
-        session.State = "unparsable";
-
-        Assert.Throws<ArgumentException>(() => GameSessionMapper.ToDto(session, _player, BuildMonster()));
-    }
 
     [Fact]
     public void ToEntity_should_map_the_StartTime()
@@ -117,7 +108,7 @@ public class GameSessionMapperTests
         PlayerId = 1,
         AnswerMonsterId = 1,
         GameMode = mode,
-        State = nameof(GameStates.Ongoing),
+        State = GameStates.Ongoing,
         GameGuesses = [],
     };
 
