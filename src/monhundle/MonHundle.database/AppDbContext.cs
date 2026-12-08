@@ -27,6 +27,9 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
         modelBuilder
             .Entity<GameSession>()
             .HasKey(gs => gs.Id);
+        modelBuilder
+            .Entity<GameSession>()
+            .Property(gs => gs.State).HasConversion<string>();
 
         modelBuilder
             .Entity<Player>()

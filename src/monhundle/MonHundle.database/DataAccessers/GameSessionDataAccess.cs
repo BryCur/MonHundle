@@ -68,7 +68,7 @@ public class GameSessionDataAccess(AppDbContext dbContext): IGameDataAccess {
         return await dbContext.GameSessions
             .Where(gs => 
                 gs.PlayerId.Equals(playerId) 
-                && gs.State.Equals(nameof(GameStates.Ongoing))
+                && gs.State == GameStates.Ongoing
                 && gs.GameMode == GameModes.Unlimited
             )
             .ToListAsync();

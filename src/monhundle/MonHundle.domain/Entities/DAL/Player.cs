@@ -18,5 +18,8 @@ public class Player
     public PlayerPreferencesStruct? JsonPreferences { get; set; }
     
     [Column("last_connection")]
-    public DateTime? last_connection { get; set; }
+    public DateTime? LastConnection { get; set; }    
+    
+    [Column("created_at")]
+    public DateTime CreatedAt { get; set; }
 }

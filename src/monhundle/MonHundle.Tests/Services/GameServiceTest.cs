@@ -7,6 +7,7 @@ using MonHundle.domain.Entities.DAL;
 using MonHundle.domain.Entities.DAL.JsonStructs;
 using MonHundle.domain.Entities.DTO;
 using MonHundle.domain.Enums;
+using MonHundle.domain.Exceptions;
 using MonHundle.domain.Interfaces.DataAccess;
 using MonHundle.domain.Interfaces.Services;
 using MonHundle.domain.Services;
@@ -67,7 +68,7 @@ public class GameServiceTest
             GameUid = Guid.NewGuid(),
             PlayerId = _currentPlayer.Id!.Value,
             AnswerMonsterId = 1,
-            State = nameof(GameStates.Ongoing),
+            State = GameStates.Ongoing,
             GameGuesses = [],
         };
         GuessableMonster guess = GetDefaultGuessableMonster();
@@ -96,6 +97,8 @@ public class GameServiceTest
         Assert.Contains(addedGuess, gameAfterGuess.GameGuesses);
         Assert.Equal(guessResult.MonsterCode, guess.GetCode());
         Assert.Equal(GameStates.Win, stateAfterGuess);
+        Assert.NotNull(gameAfterGuess.EndTime);
+        Assert.Equal(gameAfterGuess.LastUpdate, gameAfterGuess.EndTime);
     }
     
     [Fact]
@@ -107,7 +110,7 @@ public class GameServiceTest
             GameUid = Guid.NewGuid(),
             PlayerId = _currentPlayer.Id!.Value,
             AnswerMonsterId = 2,
-            State = nameof(GameStates.Ongoing),
+            State = GameStates.Ongoing,
             GameGuesses = [],
         };
         GuessableMonster guess = GetDefaultGuessableMonster();
@@ -122,6 +125,7 @@ public class GameServiceTest
         
         Assert.NotNull(guessResult);
         Assert.Equal(GameStates.Ongoing, stateAfterGuess);
+        Assert.Null(currentGame.EndTime);
     }
 
     [Fact]
@@ -133,7 +137,7 @@ public class GameServiceTest
             GameUid = Guid.NewGuid(),
             PlayerId = _currentPlayer.Id!.Value,
             AnswerMonsterId = 2,
-            State = nameof(GameStates.Ongoing),
+            State = GameStates.Ongoing,
             GameGuesses = [],
         };
         GuessableMonster guess = GetDefaultGuessableMonster();
@@ -196,7 +200,7 @@ public class GameServiceTest
             PlayerId = _currentPlayer.Id!.Value,
             AnswerMonsterId = 1,
             GameMode = GameModes.Daily,
-            State = nameof(GameStates.Ongoing),
+            State = GameStates.Ongoing,
             GameGuesses = [],
         };
         GuessableMonster answer = GetDefaultGuessableMonster();
@@ -227,7 +231,7 @@ public class GameServiceTest
             PlayerId = _currentPlayer.Id!.Value,
             AnswerMonsterId = 1,
             GameMode = GameModes.Unlimited,
-            State = nameof(GameStates.Ongoing),
+            State = GameStates.Ongoing,
             GameGuesses = [],
         };
         GuessableMonster answer = GetDefaultGuessableMonster();
@@ -246,7 +250,123 @@ public class GameServiceTest
         Assert.Equal(_currentPlayer.PlayerUid, game.PlayerId);
         Assert.Equal(GameModes.Unlimited, game.GameMode);
         Assert.Same(answer, game.Answer);
+        // a playable game is not written back on resume
+        _gameDataAccessMock.Verify(mock => mock.SaveGame(It.IsAny<GameSession>()), Times.Never);
     }
+
+    // ---------- game lifecycle enforcement ----------
+
+    [Fact]
+    public async Task MakeGuess_refuses_a_won_game_without_saving_it()
+    {
+        GameSession wonGame = SessionFor(GameModes.Unlimited, GameStates.Win, DateTime.UtcNow.AddHours(-1));
+        _gameDataAccessMock.Setup(mock => mock.GetGame(wonGame.GameUid, _currentPlayer.Id!.Value))
+            .ReturnsAsync(wonGame);
+
+        GameService service = new GameService(_loggerMock, _monsterServiceMock.Object, _gameDataAccessMock.Object);
+
+        await Assert.ThrowsAsync<GameClosedException>(() =>
+            service.MakeGuess(wonGame.GameUid, GetDefaultGuessableMonster(), _currentPlayer));
+        Assert.Equal(GameStates.Win, wonGame.State);
+        Assert.Empty(wonGame.GameGuesses);
+        _gameDataAccessMock.Verify(mock => mock.SaveGame(It.IsAny<GameSession>()), Times.Never);
+    }
+
+    [Fact]
+    public async Task MakeGuess_refuses_a_game_past_its_lifetime_and_persists_the_expiration()
+    {
+        // yesterday's daily, still Ongoing in database
+        GameSession staleDaily = SessionFor(GameModes.Daily, GameStates.Ongoing, DateTime.UtcNow.AddDays(-2));
+        _gameDataAccessMock.Setup(mock => mock.GetGame(staleDaily.GameUid, _currentPlayer.Id!.Value))
+            .ReturnsAsync(staleDaily);
+
+        GameService service = new GameService(_loggerMock, _monsterServiceMock.Object, _gameDataAccessMock.Object);
+
+        await Assert.ThrowsAsync<GameClosedException>(() =>
+            service.MakeGuess(staleDaily.GameUid, GetDefaultGuessableMonster(), _currentPlayer));
+        Assert.Empty(staleDaily.GameGuesses);
+        _gameDataAccessMock.Verify(mock => mock.SaveGame(
+            It.Is<GameSession>(gs => gs.GameUid == staleDaily.GameUid && gs.State == GameStates.Expired)), Times.Once);
+    }
+
+    [Fact]
+    public async Task MakeGuess_refuses_an_already_expired_game_without_saving_it_again()
+    {
+        GameSession expiredGame = SessionFor(GameModes.Unlimited, GameStates.Expired, DateTime.UtcNow.AddDays(-10));
+        _gameDataAccessMock.Setup(mock => mock.GetGame(expiredGame.GameUid, _currentPlayer.Id!.Value))
+            .ReturnsAsync(expiredGame);
+
+        GameService service = new GameService(_loggerMock, _monsterServiceMock.Object, _gameDataAccessMock.Object);
+
+        await Assert.ThrowsAsync<GameClosedException>(() =>
+            service.MakeGuess(expiredGame.GameUid, GetDefaultGuessableMonster(), _currentPlayer));
+        _gameDataAccessMock.Verify(mock => mock.SaveGame(It.IsAny<GameSession>()), Times.Never);
+    }
+
+    [Fact]
+    public async Task ResumeGame_returns_null_for_a_game_past_its_lifetime_and_persists_the_expiration()
+    {
+        GameSession staleUnlimited = SessionFor(GameModes.Unlimited, GameStates.Ongoing, DateTime.UtcNow.AddDays(-8));
+        _gameDataAccessMock.Setup(mock => mock.GetGame(staleUnlimited.GameUid, _currentPlayer.Id!.Value))
+            .ReturnsAsync(staleUnlimited);
+
+        GameService service = new GameService(_loggerMock, _monsterServiceMock.Object, _gameDataAccessMock.Object);
+
+        Game? game = await service.ResumeGame(staleUnlimited.GameUid, _currentPlayer);
+
+        Assert.Null(game);
+        _gameDataAccessMock.Verify(mock => mock.SaveGame(
+            It.Is<GameSession>(gs => gs.GameUid == staleUnlimited.GameUid && gs.State == GameStates.Expired)), Times.Once);
+        _monsterServiceMock.Verify(mock => mock.getMonsterFromId(It.IsAny<int>()), Times.Never);
+    }
+
+    [Fact]
+    public async Task ResumeGame_returns_null_for_an_already_expired_game_without_saving_it_again()
+    {
+        GameSession expiredGame = SessionFor(GameModes.Daily, GameStates.Expired, DateTime.UtcNow.AddDays(-3));
+        _gameDataAccessMock.Setup(mock => mock.GetGame(expiredGame.GameUid, _currentPlayer.Id!.Value))
+            .ReturnsAsync(expiredGame);
+
+        GameService service = new GameService(_loggerMock, _monsterServiceMock.Object, _gameDataAccessMock.Object);
+
+        Game? game = await service.ResumeGame(expiredGame.GameUid, _currentPlayer);
+
+        Assert.Null(game);
+        _gameDataAccessMock.Verify(mock => mock.SaveGame(It.IsAny<GameSession>()), Times.Never);
+    }
+
+    [Fact]
+    public async Task ResumeGame_still_returns_a_won_game_however_old()
+    {
+        // a finished daily must stay viewable, e.g. to show the result again
+        GameSession wonDaily = SessionFor(GameModes.Daily, GameStates.Win, DateTime.UtcNow.AddDays(-3));
+        GuessableMonster answer = GetDefaultGuessableMonster();
+        _gameDataAccessMock.Setup(mock => mock.GetGame(wonDaily.GameUid, _currentPlayer.Id!.Value))
+            .ReturnsAsync(wonDaily);
+        _monsterServiceMock.Setup(mock => mock.getMonsterFromId(wonDaily.AnswerMonsterId))
+            .ReturnsAsync(answer);
+
+        GameService service = new GameService(_loggerMock, _monsterServiceMock.Object, _gameDataAccessMock.Object);
+
+        Game? game = await service.ResumeGame(wonDaily.GameUid, _currentPlayer);
+
+        Assert.NotNull(game);
+        Assert.Equal(GameStates.Win, game.State);
+        _gameDataAccessMock.Verify(mock => mock.SaveGame(It.IsAny<GameSession>()), Times.Never);
+    }
+
+    private GameSession SessionFor(GameModes mode, GameStates state, DateTime startTime) => new()
+    {
+        Id = 1,
+        GameUid = Guid.NewGuid(),
+        PlayerId = _currentPlayer.Id!.Value,
+        AnswerMonsterId = 1,
+        GameMode = mode,
+        State = state,
+        StartTime = startTime,
+        LastUpdate = startTime,
+        GameGuesses = [],
+    };
 
     private GuessableMonster GetDefaultGuessableMonster()
     {

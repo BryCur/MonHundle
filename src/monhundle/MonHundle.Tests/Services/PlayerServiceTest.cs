@@ -28,6 +28,23 @@ public class PlayerServiceTest
     }
 
     [Fact]
+    public async Task AuthPlayer_sets_creation_date_and_first_connection_of_a_new_player()
+    {
+        Player? inserted = null;
+        _playerDataAccess.Setup(pda => pda.InsertPlayer(It.IsAny<Player>()))
+            .Callback<Player>(p => inserted = p);
+
+        PlayerService service = new PlayerService(_logger, _playerDataAccess.Object, _gameDataAccess.Object);
+        DateTime beforeCall = DateTime.UtcNow;
+        Guid result = await service.AuthPlayer(null);
+
+        Assert.NotNull(inserted);
+        Assert.Equal(result, inserted.PlayerUid);
+        Assert.True(inserted.CreatedAt >= beforeCall);
+        Assert.Equal(inserted.CreatedAt, inserted.LastConnection);
+    }
+
+    [Fact]
     public async Task AuthPlayer_returns_existing_record_if_guid_valid()
     {
         Player player = new Player() {PlayerUid = Guid.NewGuid()};
@@ -44,14 +61,16 @@ public class PlayerServiceTest
     [Fact]
     public async Task AuthPlayer_refreshes_last_connection_of_returning_player()
     {
-        Player player = new Player() { PlayerUid = Guid.NewGuid(), last_connection = DateTime.UtcNow.AddDays(-10) };
+        DateTime createdAt = DateTime.UtcNow.AddDays(-30);
+        Player player = new Player() { PlayerUid = Guid.NewGuid(), LastConnection = DateTime.UtcNow.AddDays(-10), CreatedAt = createdAt };
         _playerDataAccess.Setup(pda => pda.GetPlayer(player.PlayerUid)).ReturnsAsync(player);
 
         PlayerService service = new PlayerService(_logger, _playerDataAccess.Object, _gameDataAccess.Object);
         DateTime beforeCall = DateTime.UtcNow;
         await service.AuthPlayer(player.PlayerUid.ToString());
 
-        Assert.True(player.last_connection >= beforeCall);
+        Assert.True(player.LastConnection >= beforeCall);
+        Assert.Equal(createdAt, player.CreatedAt);
         _playerDataAccess.Verify(pda => pda.UpdatePlayer(player), Times.Once);
     }
 
@@ -122,10 +141,10 @@ public class PlayerServiceTest
             .ReturnsAsync(player);
         _gameDataAccess.Setup(gda => gda.GetOngoingUnlimitedGamesForPlayer(player.Id.Value))
             .ReturnsAsync([
-               new GameSession() { GameUid = Guid.NewGuid(), State = nameof(GameStates.Ongoing) } 
+               new GameSession() { GameUid = Guid.NewGuid(), State = GameStates.Ongoing } 
             ]);
         _gameDataAccess.Setup(gda => gda.GetDailyGameForPlayerAtDate(It.IsAny<DateTime>(), player.Id.Value))
-            .ReturnsAsync(new GameSession() {GameUid = Guid.NewGuid(), State = nameof(GameStates.Ongoing)});
+            .ReturnsAsync(new GameSession() {GameUid = Guid.NewGuid(), State = GameStates.Ongoing});
         
         PlayerService service = new PlayerService(_logger, _playerDataAccess.Object, _gameDataAccess.Object);
         
@@ -163,9 +182,9 @@ public class PlayerServiceTest
     {
         Player player = new Player() { PlayerUid = Guid.NewGuid(), Id = 1 };
         GameSession older = new GameSession()
-            { GameUid = Guid.NewGuid(), State = nameof(GameStates.Ongoing), StartTime = DateTime.UtcNow.AddHours(-3) };
+            { GameUid = Guid.NewGuid(), State = GameStates.Ongoing, StartTime = DateTime.UtcNow.AddHours(-3) };
         GameSession newer = new GameSession()
-            { GameUid = Guid.NewGuid(), State = nameof(GameStates.Ongoing), StartTime = DateTime.UtcNow };
+            { GameUid = Guid.NewGuid(), State = GameStates.Ongoing, StartTime = DateTime.UtcNow };
 
         _playerDataAccess.Setup(pda => pda.GetPlayer(player.PlayerUid)).ReturnsAsync(player);
         _gameDataAccess.Setup(gda => gda.GetOngoingUnlimitedGamesForPlayer(1)).ReturnsAsync([older, newer]);
@@ -175,6 +194,65 @@ public class PlayerServiceTest
         var result = await service.GetPlayerProfile(player.PlayerUid);
 
         Assert.Equal(newer.GameUid.ToString(), result.currentUnlimitedGameUuid);
+    }
+
+    [Fact]
+    public async Task GetPlayerProfile_ignores_an_unlimited_game_past_its_lifetime_and_persists_the_expiration()
+    {
+        Player player = new Player() { PlayerUid = Guid.NewGuid(), Id = 1 };
+        GameSession staleUnlimited = new GameSession()
+        {
+            GameUid = Guid.NewGuid(), GameMode = GameModes.Unlimited, State = GameStates.Ongoing,
+            StartTime = DateTime.UtcNow.AddDays(-8), LastUpdate = DateTime.UtcNow.AddDays(-1)
+        };
+
+        _playerDataAccess.Setup(pda => pda.GetPlayer(player.PlayerUid)).ReturnsAsync(player);
+        _gameDataAccess.Setup(gda => gda.GetOngoingUnlimitedGamesForPlayer(1)).ReturnsAsync([staleUnlimited]);
+        _gameDataAccess.Setup(gda => gda.GetDailyGameForPlayerAtDate(It.IsAny<DateTime>(), 1)).ReturnsAsync((GameSession?)null);
+
+        PlayerService service = new PlayerService(_logger, _playerDataAccess.Object, _gameDataAccess.Object);
+        var result = await service.GetPlayerProfile(player.PlayerUid);
+
+        Assert.Null(result.currentUnlimitedGameUuid);
+        _gameDataAccess.Verify(gda => gda.SaveGame(
+            It.Is<GameSession>(gs => gs.GameUid == staleUnlimited.GameUid && gs.State == GameStates.Expired)), Times.Once);
+    }
+
+    [Fact]
+    public async Task GetPlayerProfile_ignores_an_already_expired_game_without_saving_it_again()
+    {
+        Player player = new Player() { PlayerUid = Guid.NewGuid(), Id = 1 };
+        GameSession expiredDaily = new GameSession()
+            { GameUid = Guid.NewGuid(), GameMode = GameModes.Daily, State = GameStates.Expired, StartTime = DateTime.UtcNow };
+
+        _playerDataAccess.Setup(pda => pda.GetPlayer(player.PlayerUid)).ReturnsAsync(player);
+        _gameDataAccess.Setup(gda => gda.GetOngoingUnlimitedGamesForPlayer(1)).ReturnsAsync([]);
+        _gameDataAccess.Setup(gda => gda.GetDailyGameForPlayerAtDate(It.IsAny<DateTime>(), 1)).ReturnsAsync(expiredDaily);
+
+        PlayerService service = new PlayerService(_logger, _playerDataAccess.Object, _gameDataAccess.Object);
+        var result = await service.GetPlayerProfile(player.PlayerUid);
+
+        Assert.Null(result.currentDailyGameUuid);
+        _gameDataAccess.Verify(gda => gda.SaveGame(It.IsAny<GameSession>()), Times.Never);
+    }
+
+    [Fact]
+    public async Task GetPlayerProfile_keeps_todays_won_daily_game()
+    {
+        // a won daily is closed but not expired: other devices must still be able to show it
+        Player player = new Player() { PlayerUid = Guid.NewGuid(), Id = 1 };
+        GameSession wonDaily = new GameSession()
+            { GameUid = Guid.NewGuid(), GameMode = GameModes.Daily, State = GameStates.Win, StartTime = DateTime.UtcNow };
+
+        _playerDataAccess.Setup(pda => pda.GetPlayer(player.PlayerUid)).ReturnsAsync(player);
+        _gameDataAccess.Setup(gda => gda.GetOngoingUnlimitedGamesForPlayer(1)).ReturnsAsync([]);
+        _gameDataAccess.Setup(gda => gda.GetDailyGameForPlayerAtDate(It.IsAny<DateTime>(), 1)).ReturnsAsync(wonDaily);
+
+        PlayerService service = new PlayerService(_logger, _playerDataAccess.Object, _gameDataAccess.Object);
+        var result = await service.GetPlayerProfile(player.PlayerUid);
+
+        Assert.Equal(wonDaily.GameUid.ToString(), result.currentDailyGameUuid);
+        _gameDataAccess.Verify(gda => gda.SaveGame(It.IsAny<GameSession>()), Times.Never);
     }
 
     [Fact]

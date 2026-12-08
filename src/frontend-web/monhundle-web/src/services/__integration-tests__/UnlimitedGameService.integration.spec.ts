@@ -234,7 +234,28 @@ describe('UnlimitedGameService — resuming a game (integration)', () => {
             gameId: EXISTING_GAME_ID,
             gameMode: GameModes.Unlimited,
         });
-        expect(getCookie(CookieKeys.CURRENT_UNLIMITED_GAME)).toBe(EXISTING_GAME_ID);
+    });
+
+    it('does not set the cookie on resume, so its lifetime keeps counting from the game start', async () => {
+        server.use(
+            http.get('*/game/unlimited/resume/:gameId', ({ params }) => {
+                return HttpResponse.json(
+                    buildGameStateResponse({
+                        gameId: params.gameId as string,
+                        gameMode: GameModes.Unlimited,
+                    }),
+                );
+            }),
+        );
+
+        const isGameSet = await new UnlimitedGameService(
+            new UnlimitedGameApi(),
+            useGameStore(),
+        ).resumeGame(EXISTING_GAME_ID);
+
+        // the cookie was cleared in beforeEach: a resume must not (re)write it
+        expect(isGameSet).toBe(true);
+        expect(getCookie(CookieKeys.CURRENT_UNLIMITED_GAME)).toBeUndefined();
     });
 
     it('returns true and loads an already-finished game into the store', async () => {

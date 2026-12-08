@@ -7,8 +7,10 @@ using MonHundle.domain.Entities.DAL.JsonStructs;
 using MonHundle.domain.Entities.DAL.Mappers;
 using MonHundle.domain.Entities.DTO;
 using MonHundle.domain.Enums;
+using MonHundle.domain.Exceptions;
 using MonHundle.domain.Interfaces.DataAccess;
 using MonHundle.domain.Interfaces.Services;
+using MonHundle.domain.Rules;
 
 namespace MonHundle.domain.Services;
 
@@ -81,10 +83,17 @@ public class GameService : IGameService
         }
         
         GameSession game = await _gameDataAccess.GetGame(gameId, player.Id.Value);
+        DateTime now = DateTime.UtcNow;
+        if (!GameLifecycle.CanAcceptGuess(game, now))
+        {
+            await ApplyExpiration(game, now);
+            throw new GameClosedException($"attempted to make guess for {gameId} but game cannot accept any more guess");
+        }
+        
         GuessableMonster answerMonster = await _monsterService.getMonsterFromId(game.AnswerMonsterId);
         MonsterComparisonResult comparisonResult = answerMonster.compareTo(guess);
 
-        GameStates stateAfterGuess = GetGameStateAfterGuess(game, guess);
+        GameStates stateAfterGuess = GameLifecycle.GetGameStateAfterGuess(game, guess);
         
         await SaveNewGuess(game, guess, comparisonResult, stateAfterGuess);
 
@@ -108,23 +117,19 @@ public class GameService : IGameService
         }
         
         GameSession gameData = await _gameDataAccess.GetGame(gameId, player.Id.Value);
+        DateTime now = DateTime.UtcNow;
+        if (!GameLifecycle.CanAcceptGuess(gameData, now))
+        {
+            await ApplyExpiration(gameData, now);
+            if (gameData.State == GameStates.Expired)
+            {
+                return null;
+            }
+        }
+
         GuessableMonster answer = await _monsterService.getMonsterFromId(gameData.AnswerMonsterId);
 
         return GameSessionMapper.ToDto(gameData, player, answer);
-    }
-
-    /**
-     * TODO update when introducing new game modes
-     *
-     * <summary> Identify the state of the game after the guess </summary>
-     * <param name="game"> game data object, reflects the game state before the guess</param>
-     * <param name="guess"> guess provided by the player </param>
-     *
-     * <returns> the state after the guess </returns>
-     */
-    private GameStates GetGameStateAfterGuess(GameSession game, GuessableMonster guess)
-    {
-        return game.AnswerMonsterId == guess.GetId() ? GameStates.Win : GameStates.Ongoing;
     }
 
     /**
@@ -140,13 +145,19 @@ public class GameService : IGameService
      */
     private async Task SaveNewGuess(GameSession game, GuessableMonster guess, MonsterComparisonResult comparisonResult, GameStates stateAfterGuess)
     {
-        game.LastUpdate = DateTime.UtcNow;
-        game.State = stateAfterGuess.ToString();
+        DateTime now = DateTime.UtcNow;
+        game.LastUpdate = now;
+        game.State = stateAfterGuess;
         game.GameGuesses.Add(new GameGuessStruct() {
             MonsterCode = guess.GetCode(), 
             Criterias = new GameCriteriaStruct(guess.GetCriterias()),
             Comparisons = new GameComparisonStruct(comparisonResult),
         });
+
+        if (stateAfterGuess == GameStates.Win)
+        {
+            game.EndTime = now;
+        }
         
         await _gameDataAccess.SaveGame(game);
     }
@@ -169,5 +180,13 @@ public class GameService : IGameService
         GuessableMonster answer = await _monsterService.getMonsterFromId(session.AnswerMonsterId);
         
         return GameSessionMapper.ToDto(session, player, answer);
+    }
+
+    private async Task ApplyExpiration(GameSession game, DateTime nowUtc)
+    {
+        if (GameLifecycle.ApplyExpiration(game, nowUtc))
+        {
+            await _gameDataAccess.SaveGame(game);
+        }
     }
 }

@@ -3,6 +3,7 @@ using System.Text.Json;
 using core_api.Middlewares;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.Logging.Abstractions;
+using MonHundle.domain.Exceptions;
 using MonHundle.domain.Exceptions.DAL;
 
 namespace MonHundle.Tests.Middlewares;
@@ -14,6 +15,7 @@ public class ExceptionHandlingMiddlewareTests
         new object[] { new DataNotFoundException("boom"), 404 },
         new object[] { new InvalidDataException("boom"), 400 },
         new object[] { new AuthenticationException("boom"), 401 },
+        new object[] { new GameClosedException("boom"), 409 },
         new object[] { new Exception("boom"), 500 },
     };
 

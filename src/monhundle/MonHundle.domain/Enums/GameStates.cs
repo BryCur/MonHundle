@@ -2,5 +2,5 @@
 
 public enum GameStates
 {
-    Ongoing, Win, Lose, Forfeited
+    Ongoing, Win, Expired
 }
