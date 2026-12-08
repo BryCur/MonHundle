@@ -25,9 +25,10 @@ create table if not exists game_sessions (
     constraint game_sessions_state_check_coherent_value check (state in ('Ongoing', 'Expired', 'Win'))
 );
 
-create index game_sessions_player_id on game_sessions(player_id);
+create index game_sessions_player_mode_start on game_sessions(player_id, game_mode, start_time);
 create unique index unique_game_sessions_one_daily_per_player_per_day on game_sessions(player_id, game_mode, (start_time::date))
     where game_mode = 1; -- GameModes.Daily = 1
+create index game_sessions_daily_start on game_sessions(start_time) where game_mode = 1;
 
 create table if not exists history_daily_mode (
     id serial primary key,
