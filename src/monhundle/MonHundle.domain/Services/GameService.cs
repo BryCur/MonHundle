@@ -145,13 +145,19 @@ public class GameService : IGameService
      */
     private async Task SaveNewGuess(GameSession game, GuessableMonster guess, MonsterComparisonResult comparisonResult, GameStates stateAfterGuess)
     {
-        game.LastUpdate = DateTime.UtcNow;
+        DateTime now = DateTime.UtcNow;
+        game.LastUpdate = now;
         game.State = stateAfterGuess;
         game.GameGuesses.Add(new GameGuessStruct() {
             MonsterCode = guess.GetCode(), 
             Criterias = new GameCriteriaStruct(guess.GetCriterias()),
             Comparisons = new GameComparisonStruct(comparisonResult),
         });
+
+        if (stateAfterGuess == GameStates.Win)
+        {
+            game.EndTime = now;
+        }
         
         await _gameDataAccess.SaveGame(game);
     }

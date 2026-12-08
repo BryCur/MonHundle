@@ -97,6 +97,8 @@ public class GameServiceTest
         Assert.Contains(addedGuess, gameAfterGuess.GameGuesses);
         Assert.Equal(guessResult.MonsterCode, guess.GetCode());
         Assert.Equal(GameStates.Win, stateAfterGuess);
+        Assert.NotNull(gameAfterGuess.EndTime);
+        Assert.Equal(gameAfterGuess.LastUpdate, gameAfterGuess.EndTime);
     }
     
     [Fact]
@@ -123,6 +125,7 @@ public class GameServiceTest
         
         Assert.NotNull(guessResult);
         Assert.Equal(GameStates.Ongoing, stateAfterGuess);
+        Assert.Null(currentGame.EndTime);
     }
 
     [Fact]
