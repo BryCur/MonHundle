@@ -87,4 +87,36 @@ public class PlayerDataAccessTests(PostgresDatabaseFixture fixture) : DataAccess
                 .BeTrue("the second-level cache is auto-invalidated by SaveChanges, so this should reflect the update");
         }
     }
+
+    [Fact]
+    public async Task CreatedAt_is_persisted_and_kept_when_a_loaded_player_is_updated()
+    {
+        Guid playerUid = Guid.NewGuid();
+        DateTime createdAt = new DateTime(2026, 11, 1, 8, 30, 0, DateTimeKind.Utc);
+
+        using (IServiceScope insertScope = Fixture.CreateScope())
+        {
+            IPlayerDataAccess dataAccess = insertScope.ServiceProvider.GetRequiredService<IPlayerDataAccess>();
+            await dataAccess.InsertPlayer(new Player { PlayerUid = playerUid, LastConnection = createdAt, CreatedAt = createdAt });
+        }
+
+        using (IServiceScope updateScope = Fixture.CreateScope())
+        {
+            IPlayerDataAccess dataAccess = updateScope.ServiceProvider.GetRequiredService<IPlayerDataAccess>();
+            Player loaded = (await dataAccess.GetPlayer(playerUid))!;
+            loaded.CreatedAt.Should().BeCloseTo(createdAt, TimeSpan.FromMilliseconds(1));
+
+            loaded.LastConnection = createdAt.AddDays(3); // same flow as AuthPlayer for a returning player
+            await dataAccess.UpdatePlayer(loaded);
+        }
+
+        using (IServiceScope readScope = Fixture.CreateScope())
+        {
+            IPlayerDataAccess dataAccess = readScope.ServiceProvider.GetRequiredService<IPlayerDataAccess>();
+            Player afterUpdate = (await dataAccess.GetPlayer(playerUid))!;
+
+            afterUpdate.CreatedAt.Should().BeCloseTo(createdAt, TimeSpan.FromMilliseconds(1));
+            afterUpdate.LastConnection.Should().BeCloseTo(createdAt.AddDays(3), TimeSpan.FromMilliseconds(1));
+        }
+    }
 }

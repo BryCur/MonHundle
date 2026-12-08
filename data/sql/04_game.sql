@@ -6,7 +6,8 @@ create table if not exists players (
     id serial primary key,
     player_uid uuid unique not null,
     preferences json,
-    last_connection timestamp default current_timestamp
+    last_connection timestamp default current_timestamp,
+    created_at timestamp not null default current_timestamp
 );
 
 create table if not exists game_sessions (

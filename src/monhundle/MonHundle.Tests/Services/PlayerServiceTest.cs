@@ -28,6 +28,23 @@ public class PlayerServiceTest
     }
 
     [Fact]
+    public async Task AuthPlayer_sets_creation_date_and_first_connection_of_a_new_player()
+    {
+        Player? inserted = null;
+        _playerDataAccess.Setup(pda => pda.InsertPlayer(It.IsAny<Player>()))
+            .Callback<Player>(p => inserted = p);
+
+        PlayerService service = new PlayerService(_logger, _playerDataAccess.Object, _gameDataAccess.Object);
+        DateTime beforeCall = DateTime.UtcNow;
+        Guid result = await service.AuthPlayer(null);
+
+        Assert.NotNull(inserted);
+        Assert.Equal(result, inserted.PlayerUid);
+        Assert.True(inserted.CreatedAt >= beforeCall);
+        Assert.Equal(inserted.CreatedAt, inserted.LastConnection);
+    }
+
+    [Fact]
     public async Task AuthPlayer_returns_existing_record_if_guid_valid()
     {
         Player player = new Player() {PlayerUid = Guid.NewGuid()};
@@ -44,14 +61,16 @@ public class PlayerServiceTest
     [Fact]
     public async Task AuthPlayer_refreshes_last_connection_of_returning_player()
     {
-        Player player = new Player() { PlayerUid = Guid.NewGuid(), last_connection = DateTime.UtcNow.AddDays(-10) };
+        DateTime createdAt = DateTime.UtcNow.AddDays(-30);
+        Player player = new Player() { PlayerUid = Guid.NewGuid(), LastConnection = DateTime.UtcNow.AddDays(-10), CreatedAt = createdAt };
         _playerDataAccess.Setup(pda => pda.GetPlayer(player.PlayerUid)).ReturnsAsync(player);
 
         PlayerService service = new PlayerService(_logger, _playerDataAccess.Object, _gameDataAccess.Object);
         DateTime beforeCall = DateTime.UtcNow;
         await service.AuthPlayer(player.PlayerUid.ToString());
 
-        Assert.True(player.last_connection >= beforeCall);
+        Assert.True(player.LastConnection >= beforeCall);
+        Assert.Equal(createdAt, player.CreatedAt);
         _playerDataAccess.Verify(pda => pda.UpdatePlayer(player), Times.Once);
     }
 

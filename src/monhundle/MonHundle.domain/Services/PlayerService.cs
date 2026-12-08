@@ -31,7 +31,7 @@ public class PlayerService(
         }
 
         logger.LogInformation("Player {playerId} returning, refreshing last connection", playerUid);
-        player.last_connection = DateTime.UtcNow;
+        player.LastConnection = DateTime.UtcNow;
         await playerDataAccess.UpdatePlayer(player);
 
         return player.PlayerUid;
@@ -40,7 +40,13 @@ public class PlayerService(
     private async Task<Guid> CreateNewPlayer()
     {
         logger.LogInformation("Creating a new player identity");
-        Player player = new Player { PlayerUid = Guid.NewGuid(), last_connection = DateTime.UtcNow };
+        DateTime now = DateTime.UtcNow;
+        Player player = new Player
+        {
+            PlayerUid = Guid.NewGuid(), 
+            LastConnection = now, 
+            CreatedAt = now
+        };
         await playerDataAccess.InsertPlayer(player);
 
         return player.PlayerUid;
