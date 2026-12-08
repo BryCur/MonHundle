@@ -1,3 +1,5 @@
+using MonHundle.domain.Entities;
+using MonHundle.domain.Entities.Criterias;
 using MonHundle.domain.Entities.DAL;
 using MonHundle.domain.Enums;
 using MonHundle.domain.Rules;
@@ -112,4 +114,103 @@ public class GameLifecycleTests
 
         Assert.Throws<ArgumentOutOfRangeException>(() => GameLifecycle.IsExpired(game, Day));
     }
+
+    // ---------- state after a guess ----------
+
+    [Fact]
+    public void GetGameStateAfterGuess_is_Win_when_the_guess_is_the_answer()
+    {
+        GameSession game = Session(GameModes.Daily, GameStates.Ongoing, Day);
+        game.AnswerMonsterId = 42;
+
+        Assert.Equal(GameStates.Win, GameLifecycle.GetGameStateAfterGuess(game, Monster(42)));
+    }
+
+    [Fact]
+    public void GetGameStateAfterGuess_stays_Ongoing_when_the_guess_is_wrong()
+    {
+        GameSession game = Session(GameModes.Daily, GameStates.Ongoing, Day);
+        game.AnswerMonsterId = 42;
+
+        Assert.Equal(GameStates.Ongoing, GameLifecycle.GetGameStateAfterGuess(game, Monster(7)));
+    }
+
+    // ---------- guess acceptance ----------
+
+    [Theory]
+    [InlineData(GameModes.Daily)]
+    [InlineData(GameModes.Unlimited)]
+    public void CanAcceptGuess_is_true_for_an_ongoing_game_within_its_lifetime(GameModes mode)
+    {
+        GameSession game = Session(mode, GameStates.Ongoing, Day);
+
+        Assert.True(GameLifecycle.CanAcceptGuess(game, Day.AddHours(1)));
+    }
+
+    [Theory]
+    [InlineData(GameStates.Win)]
+    [InlineData(GameStates.Expired)]
+    public void CanAcceptGuess_is_false_for_a_closed_game(GameStates state)
+    {
+        GameSession game = Session(GameModes.Unlimited, state, Day);
+
+        Assert.False(GameLifecycle.CanAcceptGuess(game, Day.AddHours(1)));
+    }
+
+    [Fact]
+    public void CanAcceptGuess_is_false_for_an_ongoing_game_past_its_lifetime()
+    {
+        // still Ongoing in database, but the rule says expired
+        GameSession game = Session(GameModes.Daily, GameStates.Ongoing, Day);
+
+        Assert.False(GameLifecycle.CanAcceptGuess(game, Day.AddDays(1)));
+    }
+
+    // ---------- expiration application ----------
+
+    [Fact]
+    public void ApplyExpiration_marks_an_ongoing_game_past_its_lifetime_as_expired()
+    {
+        GameSession game = Session(GameModes.Unlimited, GameStates.Ongoing, Day);
+        DateTime lastUpdate = game.LastUpdate;
+
+        Assert.True(GameLifecycle.ApplyExpiration(game, Day.AddDays(7)));
+        Assert.Equal(GameStates.Expired, game.State);
+        // the last player activity and the end time are left untouched
+        Assert.Equal(lastUpdate, game.LastUpdate);
+        Assert.Null(game.EndTime);
+    }
+
+    [Fact]
+    public void ApplyExpiration_leaves_an_ongoing_game_within_its_lifetime_unchanged()
+    {
+        GameSession game = Session(GameModes.Unlimited, GameStates.Ongoing, Day);
+
+        Assert.False(GameLifecycle.ApplyExpiration(game, Day.AddDays(6)));
+        Assert.Equal(GameStates.Ongoing, game.State);
+    }
+
+    [Theory]
+    [InlineData(GameStates.Win)]
+    [InlineData(GameStates.Expired)] // already expired: no change to report, nothing to save again
+    public void ApplyExpiration_reports_no_change_for_a_closed_game(GameStates state)
+    {
+        GameSession game = Session(GameModes.Daily, state, Day.AddDays(-30));
+
+        Assert.False(GameLifecycle.ApplyExpiration(game, Day));
+        Assert.Equal(state, game.State);
+    }
+
+    private static GuessableMonster Monster(int id) => new(
+        id,
+        $"monster_{id}",
+        new MonsterCriteria(
+            new CriteriaNumber(1),
+            new CriteriaNumber(1),
+            new CriteriaObject<Classifications>(Classifications.FlyingWyvern),
+            new CriteriaSet<Weaknesses>([]),
+            new CriteriaSet<Diets>([]),
+            new CriteriaSet<Afflictions>([]),
+            new CriteriaSet<Habitats>([])
+        ));
 }

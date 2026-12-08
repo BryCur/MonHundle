@@ -40,7 +40,6 @@ export class UnlimitedGameService implements IGameService {
         const res = await this.gameApi.resumeGame(gameId);
         if (res !== null) {
             this.gameStore.setGame(res);
-            setCookie(CookieKeys.CURRENT_UNLIMITED_GAME, gameId);
             return true;
         }
 

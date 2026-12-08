@@ -1,6 +1,7 @@
 ﻿using System.Net;
 using System.Security.Authentication;
 using System.Text.Json;
+using MonHundle.domain.Exceptions;
 using MonHundle.domain.Exceptions.DAL;
 
 namespace core_api.Middlewares;
@@ -54,6 +55,10 @@ public class ExceptionHandlingMiddleware
             case AuthenticationException:
                 statusCode = HttpStatusCode.Unauthorized;
                 message = "Invalid credentials.";
+                break;
+            case GameClosedException:
+                statusCode = HttpStatusCode.Conflict;
+                message = "Game closed.";
                 break;
         }
 

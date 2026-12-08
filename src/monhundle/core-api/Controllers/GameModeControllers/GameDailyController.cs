@@ -57,7 +57,7 @@ public class GameDailyController : ControllerBase
         
         if (game == null)
         {
-            _logger.LogWarning("The player {playerId}, tried to resume game {gameId}, but game was not found", player.Id, gameId);
+            _logger.LogWarning("The player {playerId}, tried to resume game {gameId}, but game was not found or expired", player.Id, gameId);
             return NotFound();
         }
         
@@ -72,6 +72,7 @@ public class GameDailyController : ControllerBase
     [HttpPost("guess")]
     [ProducesResponseType(typeof(GuessResponse), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(string), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status409Conflict)]
     public async Task<ActionResult<GuessResponse>> MakeGuess([FromBody] MakeGuessBody body)
     {
         GuessableMonster guess = await _monsterService.getMonsterFromCode(body.guessId) ??
