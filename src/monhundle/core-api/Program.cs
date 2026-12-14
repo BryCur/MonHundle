@@ -2,6 +2,7 @@ using core_api.Filters;
 using core_api.Middlewares;
 using core_api.Swagger;
 using MonHundle.database;
+using MonHundle.domain.Configurations;
 using MonHundle.domain.Interfaces.Services;
 using MonHundle.domain.Services;
 using Serilog;
@@ -24,6 +25,7 @@ public class Program
         );
         
         builder.Services.AddDataAccessLayer(connectionString);
+        builder.Services.Configure<StatisticsOptions>(builder.Configuration.GetSection(StatisticsOptions.SectionName));
         
         // logger configuration
         Log.Logger = new LoggerConfiguration()
