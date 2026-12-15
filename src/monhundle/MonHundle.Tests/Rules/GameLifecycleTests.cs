@@ -88,11 +88,20 @@ public class GameLifecycleTests
     }
 
     [Fact]
-    public void IsExpired_is_true_for_an_ongoing_unlimited_exactly_7_days_old()
+    public void IsExpired_is_false_for_an_ongoing_unlimited_exactly_7_days_old()
+    {
+        // expires strictly after its lifetime: same boundary as the SQL statistics (start_time < cutoff)
+        GameSession game = Session(GameModes.Unlimited, GameStates.Ongoing, Day);
+
+        Assert.False(GameLifecycle.IsExpired(game, Day.AddDays(7)));
+    }
+
+    [Fact]
+    public void IsExpired_is_true_for_an_ongoing_unlimited_just_over_7_days_old()
     {
         GameSession game = Session(GameModes.Unlimited, GameStates.Ongoing, Day);
 
-        Assert.True(GameLifecycle.IsExpired(game, Day.AddDays(7)));
+        Assert.True(GameLifecycle.IsExpired(game, Day.AddDays(7).AddTicks(1)));
     }
 
     [Fact]
@@ -113,6 +122,33 @@ public class GameLifecycleTests
         GameSession game = Session((GameModes)99, GameStates.Ongoing, Day);
 
         Assert.Throws<ArgumentOutOfRangeException>(() => GameLifecycle.IsExpired(game, Day));
+    }
+
+    // ---------- expiration cutoff (shared with the SQL statistics) ----------
+
+    [Theory]
+    [InlineData(0, 0)]
+    [InlineData(13, 37)]
+    [InlineData(23, 59)]
+    public void GetExpirationCutoffDate_is_the_current_UTC_midnight_for_a_daily(int hour, int minute)
+    {
+        DateTime now = Day.AddHours(hour).AddMinutes(minute);
+
+        Assert.Equal(Day, GameLifecycle.GetExpirationCutoffDate(GameModes.Daily, now));
+    }
+
+    [Fact]
+    public void GetExpirationCutoffDate_is_7_days_before_now_for_an_unlimited()
+    {
+        DateTime now = Day.AddHours(13).AddMinutes(37);
+
+        Assert.Equal(now.AddDays(-7), GameLifecycle.GetExpirationCutoffDate(GameModes.Unlimited, now));
+    }
+
+    [Fact]
+    public void GetExpirationCutoffDate_throws_for_an_unhandled_game_mode()
+    {
+        Assert.Throws<ArgumentOutOfRangeException>(() => GameLifecycle.GetExpirationCutoffDate((GameModes)99, Day));
     }
 
     // ---------- state after a guess ----------
@@ -174,7 +210,7 @@ public class GameLifecycleTests
         GameSession game = Session(GameModes.Unlimited, GameStates.Ongoing, Day);
         DateTime lastUpdate = game.LastUpdate;
 
-        Assert.True(GameLifecycle.ApplyExpiration(game, Day.AddDays(7)));
+        Assert.True(GameLifecycle.ApplyExpiration(game, Day.AddDays(8)));
         Assert.Equal(GameStates.Expired, game.State);
         // the last player activity and the end time are left untouched
         Assert.Equal(lastUpdate, game.LastUpdate);

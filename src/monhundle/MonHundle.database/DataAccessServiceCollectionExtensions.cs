@@ -42,6 +42,7 @@ public static class DataAccessServiceCollectionExtensions
         services.AddScoped<IPlayerDataAccess, PlayerDataAccess>();
         services.AddScoped<IDailyGameManagementDataAccess, DailyGameManagementDataAccess>();
         services.AddScoped<IDatabaseCacheService, DatabaseCacheService>();
+        services.AddScoped<IStatisticsDataAccess, StatisticsDataAccess>();
 
         return services;
     }
