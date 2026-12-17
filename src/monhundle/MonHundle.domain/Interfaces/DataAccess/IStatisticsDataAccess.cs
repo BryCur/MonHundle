@@ -7,7 +7,8 @@ public interface IStatisticsDataAccess
 {
     Task<GameCountsRow> GetFinishedGameCounts(int playerId, GameModes mode, DateTime nowUtc);
 
-    Task<List<TriesCountRow>> GetWinsByTries(int playerId, GameModes mode);
+    Task<List<TriesCountRow>> GetWinsByTriesForPlayer(int playerId, GameModes mode);
+    Task<List<TriesCountRow>> GetDailyWinsByTriesGlobal(DateOnly date);
 
     Task<List<DateOnly>> GetWonDailyDays(int playerId);
 

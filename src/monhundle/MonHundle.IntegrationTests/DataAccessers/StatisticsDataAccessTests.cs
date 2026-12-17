@@ -118,23 +118,23 @@ public class StatisticsDataAccessTests(PostgresDatabaseFixture fixture) : DataAc
         counts.Should().Be(new GameCountsRow(Finished: 3, Wins: 1));
     }
 
-    // ---------- GetWinsByTries ----------
+    // ---------- GetWinsByTriesForPlayer ----------
 
     [Fact]
-    public async Task GetWinsByTries_returns_an_empty_list_for_a_player_without_wins()
+    public async Task GetWinsByTriesForPlayer_returns_an_empty_list_for_a_player_without_wins()
     {
         using IServiceScope scope = Fixture.CreateScope();
         Arranged a = await Arrange(scope.ServiceProvider);
         await InsertSessions(scope.ServiceProvider,
             a.Session(a.PlayerId, GameModes.Daily, GameStates.Expired, Today.AddDays(-1), Guesses("rathalos")));
 
-        List<TriesCountRow> rows = await a.DataAccess.GetWinsByTries(a.PlayerId, GameModes.Daily);
+        List<TriesCountRow> rows = await a.DataAccess.GetWinsByTriesForPlayer(a.PlayerId, GameModes.Daily);
 
         rows.Should().BeEmpty();
     }
 
     [Fact]
-    public async Task GetWinsByTries_counts_the_won_games_of_the_mode_by_number_of_guesses()
+    public async Task GetWinsByTriesForPlayer_counts_the_won_games_of_the_mode_by_number_of_guesses()
     {
         using IServiceScope scope = Fixture.CreateScope();
         Arranged a = await Arrange(scope.ServiceProvider);
@@ -148,7 +148,7 @@ public class StatisticsDataAccessTests(PostgresDatabaseFixture fixture) : DataAc
             a.Session(a.PlayerId, GameModes.Unlimited, GameStates.Win, Today.AddDays(-1), Guesses("rathalos", "arkveld")),
             a.Session(a.OtherPlayerId, GameModes.Daily, GameStates.Win, Today.AddDays(-1), Guesses("rathalos", "arkveld")));
 
-        List<TriesCountRow> rows = await a.DataAccess.GetWinsByTries(a.PlayerId, GameModes.Daily);
+        List<TriesCountRow> rows = await a.DataAccess.GetWinsByTriesForPlayer(a.PlayerId, GameModes.Daily);
 
         // raw counts, no bucketing and no row for an empty count
         rows.Should().BeEquivalentTo([
@@ -156,6 +156,49 @@ public class StatisticsDataAccessTests(PostgresDatabaseFixture fixture) : DataAc
             new TriesCountRow(3, 2),
             new TriesCountRow(8, 1),
         ]);
+    }
+
+    // ---------- GetDailyWinsByTriesGlobal ----------
+
+    [Fact]
+    public async Task GetDailyWinsByTriesGlobal_counts_the_won_dailies_of_all_players_within_the_utc_day()
+    {
+        using IServiceScope scope = Fixture.CreateScope();
+        Arranged a = await Arrange(scope.ServiceProvider);
+        int thirdPlayerId = await CreatePlayer(scope.ServiceProvider);
+        int fourthPlayerId = await CreatePlayer(scope.ServiceProvider);
+        await InsertSessions(scope.ServiceProvider,
+            // the day's bounds are included: from 00:00:00 to 23:59:59 UTC
+            a.Session(a.PlayerId, GameModes.Daily, GameStates.Win, Today, Guesses("arkveld")),
+            a.Session(a.OtherPlayerId, GameModes.Daily, GameStates.Win, Today.AddHours(12), Guesses("rathalos", "rathian", "arkveld")),
+            a.Session(thirdPlayerId, GameModes.Daily, GameStates.Win, Today.AddDays(1).AddSeconds(-1), Guesses("rathalos", "rathian", "arkveld")),
+            // previous and next days, right at the bounds: excluded
+            a.Session(a.PlayerId, GameModes.Daily, GameStates.Win, Today.AddSeconds(-1), Guesses("rathalos", "arkveld")),
+            a.Session(a.OtherPlayerId, GameModes.Daily, GameStates.Win, Today.AddDays(1), Guesses("rathalos", "arkveld")),
+            // not won, or not a daily: excluded
+            a.Session(fourthPlayerId, GameModes.Daily, GameStates.Ongoing, Today.AddHours(1), Guesses("rathalos", "arkveld")),
+            a.Session(fourthPlayerId, GameModes.Unlimited, GameStates.Win, Today.AddHours(2), Guesses("rathalos", "arkveld")));
+
+        List<TriesCountRow> rows = await a.DataAccess.GetDailyWinsByTriesGlobal(DateOnly.FromDateTime(Today));
+
+        rows.Should().BeEquivalentTo([
+            new TriesCountRow(1, 1),
+            new TriesCountRow(3, 2),
+        ]);
+    }
+
+    [Fact]
+    public async Task GetDailyWinsByTriesGlobal_returns_an_empty_list_when_nobody_won_that_day()
+    {
+        using IServiceScope scope = Fixture.CreateScope();
+        Arranged a = await Arrange(scope.ServiceProvider);
+        await InsertSessions(scope.ServiceProvider,
+            a.Session(a.PlayerId, GameModes.Daily, GameStates.Ongoing, Today, Guesses("rathalos")),
+            a.Session(a.OtherPlayerId, GameModes.Daily, GameStates.Win, Today.AddDays(-1), Guesses("arkveld")));
+
+        List<TriesCountRow> rows = await a.DataAccess.GetDailyWinsByTriesGlobal(DateOnly.FromDateTime(Today));
+
+        rows.Should().BeEmpty();
     }
 
     // ---------- GetWonDailyDays ----------
