@@ -9,6 +9,6 @@ public record PlayerStatResponse(
     double? WinRate,
     int? CurrentStreak,
     int? BestStreak,
-    List<TriesBucketDTO> WinsByTry,
+    List<TriesCountDTO> WinsByTry,
     FavouriteOpeningDTO? FavouriteOpening
 );

@@ -2,6 +2,6 @@
 
 public record DailyCommunityStatsDTO(
     int PlayerCount,
-    List<TriesBucketDTO> TriesDistribution,
+    List<TriesCountDTO> TriesDistribution,
     double Percentile
 );

@@ -62,6 +62,7 @@ public class Program
         builder.Services.AddScoped<IPlayerService, PlayerService>();
         builder.Services.AddScoped<IDailyGameManagementService, DailyGameManagementService>();
         builder.Services.AddScoped<IGameTitleService, GameTitleService>();
+        builder.Services.AddScoped<IStatisticsService, StatisticsService>();
         builder.Services.AddScoped<ValidateUserFilter>();
         builder.Services.AddScoped<ManagementAuthFilter>();
     

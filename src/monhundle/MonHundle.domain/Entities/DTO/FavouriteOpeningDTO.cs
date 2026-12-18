@@ -1,6 +1,16 @@
-﻿namespace MonHundle.domain.Entities.DTO;
+﻿using MonHundle.domain.Entities.DAL.Statistics;
 
-public record FavouriteOpeningDTO (
-    string MonsterCode, 
+namespace MonHundle.domain.Entities.DTO;
+
+public record FavouriteOpeningDTO(
+    string MonsterCode,
     int TimesUsed
-);
+)
+{
+    public static FavouriteOpeningDTO? ToDto(OpeningCountRow? openingCountRow)
+    {
+        if (openingCountRow == null) return null;
+        
+        return new FavouriteOpeningDTO(openingCountRow.MonsterCode, openingCountRow.OpeningCount);
+    }
+}
