@@ -15,6 +15,7 @@ public class WebApplicationWithMockFactory : WebApplicationFactory<Program>
     public Mock<IMonsterService> MonsterServiceMock { get; } = new();
     public Mock<IPlayerDataAccess> PlayerAccessMock { get; } = new();
     public Mock<IPlayerService> PlayerServiceMock { get; } = new();
+    public Mock<IStatisticsService> StatisticsServiceMock { get; } = new();
 
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
@@ -28,6 +29,8 @@ public class WebApplicationWithMockFactory : WebApplicationFactory<Program>
             s.AddScoped(_ => PlayerAccessMock.Object);
             s.RemoveAll(typeof(IPlayerService));
             s.AddScoped(_ => PlayerServiceMock.Object);
+            s.RemoveAll(typeof(IStatisticsService));
+            s.AddScoped(_ => StatisticsServiceMock.Object);
         });
     }
 }

@@ -2,6 +2,7 @@ using core_api.Filters;
 using core_api.Middlewares;
 using core_api.Swagger;
 using MonHundle.database;
+using MonHundle.domain.Configurations;
 using MonHundle.domain.Interfaces.Services;
 using MonHundle.domain.Services;
 using Serilog;
@@ -24,6 +25,7 @@ public class Program
         );
         
         builder.Services.AddDataAccessLayer(connectionString);
+        builder.Services.Configure<StatisticsOptions>(builder.Configuration.GetSection(StatisticsOptions.SectionName));
         
         // logger configuration
         Log.Logger = new LoggerConfiguration()
@@ -49,6 +51,8 @@ public class Program
             // non-nullable reference types are not marked nullable, every property is required, and
             // enums carry their member names.
             options.SupportNonNullableReferenceTypes();
+            // nullable object properties are wrapped in allOf so they can carry nullable
+            options.UseAllOfToExtendReferenceSchemas();
             options.SchemaFilter<RequireAllPropertiesSchemaFilter>();
             options.SchemaFilter<EnumNamesSchemaFilter>();
         });
@@ -60,6 +64,7 @@ public class Program
         builder.Services.AddScoped<IPlayerService, PlayerService>();
         builder.Services.AddScoped<IDailyGameManagementService, DailyGameManagementService>();
         builder.Services.AddScoped<IGameTitleService, GameTitleService>();
+        builder.Services.AddScoped<IStatisticsService, StatisticsService>();
         builder.Services.AddScoped<ValidateUserFilter>();
         builder.Services.AddScoped<ManagementAuthFilter>();
     

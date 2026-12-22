@@ -1,0 +1,18 @@
+info:
+  name: Get today's daily statistics
+  type: http
+  seq: 2
+
+http:
+  method: GET
+  url: "{{domain_url}}/stats/daily/today"
+  headers:
+    - name: Authorization
+      value: Bearer 060d30e1-da14-4fa2-85aa-962112e2a41e
+  auth: inherit
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5

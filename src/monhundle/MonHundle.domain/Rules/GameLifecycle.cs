@@ -17,12 +17,7 @@ public static class GameLifecycle
             case GameStates.Expired: return true;
         }
 
-        return game.GameMode switch
-        {
-            GameModes.Daily => game.StartTime.Date < nowUtc.Date,
-            GameModes.Unlimited => nowUtc - game.StartTime >= UnlimitedLifetime,
-            _ => throw new ArgumentOutOfRangeException(nameof(game), game.GameMode, $"Game {game.Id} was found in uncovered mode {game.GameMode}")
-        };
+        return game.StartTime < GetExpirationCutoffDate(game.GameMode, nowUtc);
     }
     
     /**
@@ -64,5 +59,24 @@ public static class GameLifecycle
 
         game.State = GameStates.Expired;
         return true;
+    }
+
+    /**
+     * <summary> compute the starting date before which a game would be considered
+     * expired from a specific date. In other word "a game started before the returned datetime
+     * is considered expired at the passed datetime"</summary>
+     * <param name="mode">Game mode to compute the expiration cutoff date</param>
+     * <param name="nowUtc">reference datetime to whether a date is expired</param>
+     * <returns>Datetime before which a game is considered expired</returns>
+     */
+    public static DateTime GetExpirationCutoffDate(GameModes mode, DateTime nowUtc)
+    {
+        return mode switch
+        {
+            GameModes.Daily => nowUtc.Date,
+            GameModes.Unlimited => nowUtc - UnlimitedLifetime,
+            _ => throw new ArgumentOutOfRangeException(nameof(mode), mode, $"mode {mode} was found and is not supported")
+
+        };
     }
 }
