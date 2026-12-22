@@ -44,7 +44,7 @@ public class StatisticsController(
     {
         Player player = HttpContext.Items["PlayerData"] as Player ?? throw new AuthenticationException();
 
-        logger.LogInformation("player {playerID} request daily statistics", player.PlayerUid);
+        logger.LogInformation("player {playerID} request daily statistics", player.Id);
         var dailyStats = await statService.GetDailyStats(player, DateTime.UtcNow);
         if (dailyStats == null)
         {
