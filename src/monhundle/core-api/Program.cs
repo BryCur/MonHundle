@@ -51,6 +51,7 @@ public class Program
             // non-nullable reference types are not marked nullable, every property is required, and
             // enums carry their member names.
             options.SupportNonNullableReferenceTypes();
+            // nullable object properties are wrapped in allOf so they can carry nullable
             options.UseAllOfToExtendReferenceSchemas();
             options.SchemaFilter<RequireAllPropertiesSchemaFilter>();
             options.SchemaFilter<EnumNamesSchemaFilter>();
