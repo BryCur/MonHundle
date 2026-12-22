@@ -9,6 +9,7 @@ interface JsonSchemaNode {
     enum?: unknown[];
     nullable?: boolean;
     items?: JsonSchemaNode;
+    allOf?: JsonSchemaNode[];
     properties?: Record<string, JsonSchemaNode>;
     definitions?: Record<string, JsonSchemaNode>;
     [key: string]: unknown;
@@ -71,6 +72,13 @@ function normalizeSchema(node: unknown): unknown {
             const type = out.type;
             out.type = Array.isArray(type) ? [...new Set([...type, 'null'])] : [type, 'null'];
         }
+        // a property typed by another schema comes as `{ allOf: [{ $ref }] }` (the only way to put
+        // `nullable` next to a reference in OpenAPI 3.0): unwrap it back to the reference itself,
+        // or to `reference | null` when the property is nullable
+        if (Array.isArray(out.allOf) && out.allOf.length === 1 && Object.keys(out).length === 1) {
+            const [target] = out.allOf;
+            return source.nullable === true ? { anyOf: [target, { type: 'null' }] } : target;
+        }
         return out;
     }
     return node;
@@ -103,10 +111,15 @@ for (const [name, schema] of Object.entries(rewrittenSchemas)) {
 
 // --- Scan `paths` to find which schemas are directly used as request bodies/params,
 // success responses, or error responses. ---
+// the reference a schema points to, directly or through a single-element `allOf` wrapper
+function refOf(schema: JsonSchemaNode | undefined): string | undefined {
+    return schema?.$ref ?? schema?.allOf?.[0]?.$ref;
+}
+
 function refsInContent(content: Record<string, MediaTypeObject> | undefined): Set<string> {
     const names = new Set<string>();
     for (const mediaType of Object.values(content ?? {})) {
-        const ref = mediaType?.schema?.$ref ?? mediaType?.schema?.items?.$ref;
+        const ref = refOf(mediaType?.schema) ?? refOf(mediaType?.schema?.items);
         if (ref?.startsWith(REF_PREFIX)) names.add(ref.slice(REF_PREFIX.length));
     }
     return names;
@@ -122,7 +135,7 @@ for (const pathItem of Object.values(doc.paths ?? {})) {
 
         refsInContent(operation.requestBody?.content).forEach((n) => requestRoots.add(n));
         for (const param of operation.parameters ?? []) {
-            const ref = param.schema?.$ref;
+            const ref = refOf(param.schema);
             if (ref?.startsWith(REF_PREFIX)) requestRoots.add(ref.slice(REF_PREFIX.length));
         }
 
