@@ -20,6 +20,7 @@ public class StatisticsController(
     [HttpGet("me")]
     [ProducesResponseType(typeof(PlayerStatResponse), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(string), StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(typeof(string), StatusCodes.Status400BadRequest)]
     public async Task<ActionResult<PlayerStatResponse>> GetPersonalStatistics([FromQuery, Required] GameModes? mode)
     {
         if (mode is not GameModes.Daily)
